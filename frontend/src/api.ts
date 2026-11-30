@@ -148,12 +148,15 @@ async function handleError(response: Response): Promise<never> {
   throw new Error(message ?? `Ошибка сервера: ${response.status}`)
 }
 
-/** POST /api/solver — объяснение метода решения задачи по биофизике (без готового ответа). */
-export async function solveTask(task: string): Promise<AiResult> {
+/** Режим работы модуля задач. */
+export type SolverMode = 'explain' | 'solve'
+
+/** POST /api/solver — объяснение метода решения (explain) или полное решение (solve). */
+export async function solveTask(task: string, mode: SolverMode = 'explain'): Promise<AiResult> {
   const response = await fetch('/api/solver', {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ task }),
+    body: JSON.stringify({ task, mode }),
   })
   if (!response.ok) {
     await handleError(response)

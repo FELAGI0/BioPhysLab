@@ -1,19 +1,22 @@
 /**
- * Вкладка «Задачи»: условие задачи → объяснение метода решения через solveTask.
- * Готовый числовой ответ ИИ намеренно не даёт — только формулы и шаги.
+ * Вкладка «Задачи»: условие задачи → «Объяснить» (алгоритм без ответа) или «Решить» (полное решение).
  */
 
 import { useState } from 'react'
-import { solveTask } from '../api'
+import { solveTask, type SolverMode } from '../api'
 import { useAsync } from '../hooks/useAsync'
 import { CopyButton } from './CopyButton'
 import { ErrorBlock } from './ErrorBlock'
+import { IconExplain, IconSolver } from './icons'
 import { MarkdownView } from './MarkdownView'
 import { ShareButton } from './ShareButton'
 import { Spinner } from './Spinner'
 
-const BUTTON =
-  'bg-gradient-to-r from-emerald-500 to-teal-500 font-semibold text-white rounded-lg px-6 py-3 text-base hover:shadow-[0_0_20px_rgba(16,185,129,0.4)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 active:scale-95'
+const EXPLAIN_BUTTON =
+  'inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 font-semibold text-white rounded-lg px-6 py-3 text-base hover:shadow-[0_0_20px_rgba(16,185,129,0.4)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 active:scale-95'
+
+const SOLVE_BUTTON =
+  'inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-500 to-indigo-500 font-semibold text-white rounded-lg px-6 py-3 text-base hover:shadow-[0_0_20px_rgba(59,130,246,0.4)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 active:scale-95'
 
 const MAX_TASK_LENGTH = 5000
 
@@ -26,8 +29,19 @@ const QUICK_TASKS = [
 
 export function SolverTab() {
   const [task, setTask] = useState('')
+  const [loadingMode, setLoadingMode] = useState<SolverMode>('explain')
 
-  const { data, error, loading, run } = useAsync(() => solveTask(task))
+  const { data, error, loading, run } = useAsync(async (mode: SolverMode) => {
+    const res = await solveTask(task, mode)
+    return { ...res, mode }
+  })
+
+  const handleRun = (mode: SolverMode) => {
+    setLoadingMode(mode)
+    void run(mode)
+  }
+
+  const disabled = task.trim().length < 5 || loading
 
   return (
     <div className="space-y-4">
@@ -39,7 +53,7 @@ export function SolverTab() {
           <textarea
             value={task}
             onChange={(e) => setTask(e.target.value.slice(0, MAX_TASK_LENGTH))}
-            placeholder="Введите задачу — мы объясним, как её решить, но не дадим готовый ответ. Например: Рассчитайте потенциал Нернста для K+ при 37°C, если внутриклеточная концентрация 140 ммоль/л, внеклеточная 4 ммоль/л"
+            placeholder="Введите задачу по биофизике — можно получить пошаговое объяснение алгоритма или полное решение с ответом. Например: Рассчитайте потенциал Нернста для K+ при 37°C, если внутриклеточная концентрация 140 ммоль/л, внеклеточная 4 ммоль/л"
             rows={5}
             className="block w-full rounded-lg border border-slate-300 dark:border-[#1F2E24] p-2 text-sm
                        bg-white dark:bg-[#121A15] text-slate-900 dark:text-emerald-50 placeholder-slate-400 dark:placeholder-emerald-200/40
@@ -73,16 +87,44 @@ export function SolverTab() {
           ))}
         </div>
 
-        <button
-          type="button"
-          className={BUTTON}
-          disabled={task.trim().length < 5 || loading}
-          onClick={run}
-        >
-          Объяснить
-        </button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={EXPLAIN_BUTTON}
+              disabled={disabled}
+              onClick={() => handleRun('explain')}
+              title="Пошаговый алгоритм и формулы без готового ответа"
+            >
+              <IconExplain size={18} />
+              <span>Объяснить</span>
+            </button>
+            <button
+              type="button"
+              className={SOLVE_BUTTON}
+              disabled={disabled}
+              onClick={() => handleRun('solve')}
+              title="Полное решение с вычислениями и числовым ответом"
+            >
+              <IconSolver size={18} />
+              <span>Решить</span>
+            </button>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-emerald-200/50">
+            <span className="font-medium text-emerald-600 dark:text-emerald-400">Объяснить</span> — алгоритм решения без готового ответа;{' '}
+            <span className="font-medium text-blue-600 dark:text-blue-400">Решить</span> — полное решение с числовым ответом.
+          </p>
+        </div>
 
-        {loading && <Spinner text="Объясняем решение... (обычно 5–10 секунд)" />}
+        {loading && (
+          <Spinner
+            text={
+              loadingMode === 'solve'
+                ? 'Решаем задачу... (обычно 5–10 секунд)'
+                : 'Объясняем решение... (обычно 5–10 секунд)'
+            }
+          />
+        )}
         {error && <ErrorBlock message={error} />}
       </div>
 
@@ -96,7 +138,7 @@ export function SolverTab() {
         <div className="bg-white dark:bg-[#16201A] border border-slate-200 dark:border-[#1F2E24] rounded-xl p-4  transition-colors duration-200">
           <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
             <h3 className="text-sm font-semibold text-slate-700 dark:text-emerald-200/70">
-              Как решать задачу
+              {data.mode === 'solve' ? 'Полное решение задачи' : 'Как решать задачу'}
             </h3>
             <div className="flex gap-2">
               <CopyButton content={data.result} />

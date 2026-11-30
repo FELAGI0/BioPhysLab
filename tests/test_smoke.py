@@ -131,7 +131,7 @@ async def test_ecg_not_an_image(client):
 @pytest.mark.asyncio
 async def test_solver_mock(client):
     """POST /api/solver при мокнутом ask_ai → 200 и result."""
-    fake_ai = _make_fake_ai("Дано: ... Решение: ... Ответ: 50 мДж.")
+    fake_ai = AsyncMock(return_value="Дано: ... План: ... Численный ответ можете получить...")
 
     with patch.object(solver_mod, "ask_ai", fake_ai):
         resp = await client.post(
@@ -139,7 +139,49 @@ async def test_solver_mock(client):
         )
 
     assert resp.status_code == 200
-    assert "Ответ" in resp.json()["result"]
+    assert "Дано" in resp.json()["result"]
+    prompt_sent = fake_ai.call_args.args[0]
+    assert "Готовый числовой ответ давать строго запрещено" in prompt_sent
+
+
+@pytest.mark.asyncio
+async def test_solver_modes(client):
+    """POST /api/solver с mode=explain и mode=solve использует разные промпты."""
+    fake_explain = AsyncMock(return_value="Алгоритм решения без ответа")
+    fake_solve = AsyncMock(return_value="Полное решение. Ответ: -89 мВ")
+
+    task = "Рассчитайте потенциал Нернста для K+ при 37°C (140 и 4 ммоль/л)"
+
+    with patch.object(solver_mod, "ask_ai", fake_explain):
+        resp_explain = await client.post(
+            "/api/solver", json={"task": task, "mode": "explain"}
+        )
+
+    with patch.object(solver_mod, "ask_ai", fake_solve):
+        resp_solve = await client.post(
+            "/api/solver", json={"task": task, "mode": "solve"}
+        )
+
+    assert resp_explain.status_code == 200
+    assert resp_solve.status_code == 200
+    assert resp_explain.json()["result"] != resp_solve.json()["result"]
+    assert "Готовый числовой ответ давать строго запрещено" in fake_explain.call_args.args[0]
+    assert "итоговым числовым ответом" in fake_solve.call_args.args[0]
+
+
+@pytest.mark.asyncio
+async def test_solver_query_mode(client):
+    """POST /api/solver?mode=solve также включает режим полного решения."""
+    fake_ai = AsyncMock(return_value="Ответ: 42")
+
+    with patch.object(solver_mod, "ask_ai", fake_ai):
+        resp = await client.post(
+            "/api/solver?mode=solve",
+            json={"task": "Рассчитайте потенциал Нернста для K+"},
+        )
+
+    assert resp.status_code == 200
+    assert "итоговым числовым ответом" in fake_ai.call_args.args[0]
 
 
 @pytest.mark.asyncio
