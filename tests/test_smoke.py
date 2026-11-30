@@ -97,6 +97,9 @@ async def test_ecg_mock(client):
     assert body["result"] == "Анализ ЭКГ: ритм синусовый, 70 уд/мин."
     # id присутствует (None с замоканной БД, число — с реальной)
     assert "id" in body
+    # Время выполнения также возвращается клиенту (для «Выполнено за X.X сек»).
+    assert isinstance(body["duration_ms"], int)
+    assert body["duration_ms"] >= 0
     # ask_ai получил корректный MIME, определённый по магическим байтам.
     assert fake_ai.call_args.kwargs["image_mime"] == "image/jpeg"
 
@@ -140,6 +143,7 @@ async def test_solver_mock(client):
 
     assert resp.status_code == 200
     assert "Дано" in resp.json()["result"]
+    assert isinstance(resp.json()["duration_ms"], int)
     prompt_sent = fake_ai.call_args.args[0]
     assert "Готовый числовой ответ давать строго запрещено" in prompt_sent
 
@@ -196,6 +200,7 @@ async def test_explain_mock(client):
 
     assert resp.status_code == 200
     assert "перемещение" in resp.json()["result"]
+    assert isinstance(resp.json()["duration_ms"], int)
 
 
 def test_strip_ui_tags():

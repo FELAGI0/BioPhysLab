@@ -38,7 +38,7 @@ async def explain_topic(
     db: AsyncSession = Depends(get_db),
     session: Session = Depends(get_or_create_session),
     user: User | None = Depends(get_current_user_optional),
-) -> dict[str, str]:
+) -> dict[str, str | int | None]:
     """Объясняет явление/понятие под выбранный уровень слушателя."""
     rate_limit(request.cookies.get("biophyslab_sid") or session.id)
 
@@ -50,7 +50,7 @@ async def explain_topic(
 
     # Safety guard: off-topic запрос не сохраняется в историю.
     if result.startswith(OFF_TOPIC_MARKER):
-        return {"result": result, "id": None}
+        return {"result": result, "id": None, "duration_ms": duration_ms}
 
     entry = await log_usage(
         db,
@@ -61,4 +61,4 @@ async def explain_topic(
         response_text=result,
         user_id=user.id if user else None,
     )
-    return {"result": result, "id": entry.id}
+    return {"result": result, "id": entry.id, "duration_ms": duration_ms}

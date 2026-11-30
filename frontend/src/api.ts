@@ -37,6 +37,8 @@ function authHeaders(extra?: Record<string, string>): Record<string, string> {
 export interface AiResult {
   result: string
   id?: number
+  /** Время выполнения запроса в миллисекундах (для отображения «Выполнено за X.X сек»). */
+  duration_ms?: number
 }
 
 /** Форма ответа login/register. */

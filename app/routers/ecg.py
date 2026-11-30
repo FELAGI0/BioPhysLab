@@ -45,7 +45,7 @@ async def analyze_ecg(
     db: AsyncSession = Depends(get_db),
     session: Session = Depends(get_or_create_session),
     user: User | None = Depends(get_current_user_optional),
-) -> dict[str, str]:
+) -> dict[str, str | int | None]:
     """Разбирает изображение ЭКГ (jpg/png, до 5 МБ) и возвращает анализ AI.
     
     Args:
@@ -100,7 +100,7 @@ async def analyze_ecg(
 
     # Safety guard: off-topic изображение не сохраняется в историю.
     if result.startswith(OFF_TOPIC_MARKER):
-        return {"result": result, "id": None}
+        return {"result": result, "id": None, "duration_ms": duration_ms}
 
     entry = await log_usage(
         db,
@@ -111,4 +111,4 @@ async def analyze_ecg(
         response_text=result,
         user_id=user.id if user else None,
     )
-    return {"result": result, "id": entry.id}
+    return {"result": result, "id": entry.id, "duration_ms": duration_ms}

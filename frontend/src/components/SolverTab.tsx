@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { solveTask, type SolverMode } from '../api'
 import { useAsync } from '../hooks/useAsync'
 import { CopyButton } from './CopyButton'
+import { DurationNote } from './DurationNote'
 import { ErrorBlock } from './ErrorBlock'
 import { IconExplain, IconSolver } from './icons'
 import { MarkdownView } from './MarkdownView'
@@ -146,6 +147,9 @@ export function SolverTab() {
             </div>
           </div>
           <MarkdownView content={data.result} />
+          <div className="mt-3">
+            <DurationNote ms={data.duration_ms} />
+          </div>
         </div>
       )}
     </div>
